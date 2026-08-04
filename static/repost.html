@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sakura Studio | 视频搬运去水印工作台</title>
+    <meta name="description" content="一键搬运 TikTok / 抖音 / 小红书 / Reels 短视频，L1 无水印源直拉 + L2 FFmpeg delogo 角标擦除，转码标准化输出。">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/style.css?v=11.0">
+    <link rel="stylesheet" href="/repost.css?v=1.0">
+</head>
+<body>
+    <div class="bg-glow-1"></div>
+    <div class="bg-glow-2"></div>
+
+    <header class="navbar">
+        <div class="logo-container">
+            <span class="logo-icon">🚚</span>
+            <div class="logo-text">
+                <h1>Sakura Studio</h1>
+                <p>Video Repost & Watermark Remover</p>
+            </div>
+        </div>
+        <!-- 工作台互链入口 -->
+        <nav class="workspace-switch">
+            <a class="switch-link" href="/" title="AI 换色工作台">
+                <span class="switch-icon">🎨</span>
+                <span>换色</span>
+            </a>
+            <a class="switch-link active" href="/repost.html" title="单条搬运去水印">
+                <span class="switch-icon">🚚</span>
+                <span>单条搬运</span>
+            </a>
+            <a class="switch-link" href="/repost_batch.html" title="批量搬运">
+                <span class="switch-icon">📦</span>
+                <span>批量搬运</span>
+            </a>
+        </nav>
+        <div class="badge-status">
+            <span class="pulse-dot"></span>
+            <span>搬运引擎 P0 运行中</span>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="dashboard-grid">
+            <!-- 左侧：链接解析与搬运配置 -->
+            <div class="card control-panel">
+                <div class="panel-header">
+                    <h2>01. 视频素材载入</h2>
+                    <p>粘贴链接或上传本地视频（TikTok 反爬时可用本地上传兜底）</p>
+                </div>
+
+                <div class="input-tabs">
+                    <button class="tab-btn active" id="tabUrlBtn" onclick="switchTab('url')">🔗 粘贴视频链接</button>
+                    <button class="tab-btn" id="tabFileBtn" onclick="switchTab('file')">📁 拖拽/上传本地视频</button>
+                </div>
+
+                <!-- URL 输入区 -->
+                <div class="tab-content active" id="urlTab">
+                    <div class="input-group">
+                        <input type="text" id="videoUrlInput" placeholder="在此粘贴 TikTok / 抖音分享链接..." autocomplete="off">
+                        <button class="btn-primary" id="parseUrlBtn" onclick="parseVideoUrl()">
+                            <span>立即解析</span>
+                            <div class="loader-spinner" id="urlSpinner"></div>
+                        </button>
+                    </div>
+                    <p class="helper-text">💡 L1 策略：自动走无水印 CDN 源。若 TikTok 反爬拦截，请用右侧【本地上传】</p>
+
+                    <!-- 调试开关：下载带水印版用于测试 L2 -->
+                    <div class="debug-toggle" style="margin-top: 12px; padding: 10px; background: rgba(255,107,107,0.1); border-radius: 8px; border: 1px dashed rgba(255,107,107,0.4);">
+                        <label class="toggle-row" style="margin: 0;">
+                            <span class="toggle-text">
+                                <span class="toggle-title" style="font-size: 13px; color: #ff6b6b;">🧪 调试：下载带水印版本</span>
+                                <span class="toggle-desc" style="font-size: 11px;">勾选后优先下载带水印源，用于测试 L2 去水印效果</span>
+                            </span>
+                            <label class="switch">
+                                <input type="checkbox" id="preferWatermarkedToggle">
+                                <span class="slider"></span>
+                            </label>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 本地上传区 -->
+                <div class="tab-content" id="fileTab">
+                    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+                        <div class="drop-icon">☁️</div>
+                        <p>点击选择视频文件或拖拽至此</p>
+                        <span>支持 MP4, MOV, AVI, MKV (最大 200MB) · 上传后自动走 L2 去水印</span>
+                        <input type="file" id="fileInput" accept="video/*" hidden onchange="handleFileUpload(event)">
+                    </div>
+
+                    <!-- 浏览器辅助下载指引 -->
+                    <div class="browser-download-guide" style="margin-top: 16px; padding: 12px; background: rgba(107,255,107,0.1); border-radius: 8px; border: 1px solid rgba(107,255,107,0.3);">
+                        <p style="margin: 0 0 8px 0; font-size: 13px; color: #6bff6b; font-weight: 500;">💡 网络受限时，用浏览器下载视频后上传：</p>
+                        <ol style="margin: 0; padding-left: 20px; font-size: 12px; color: #aaa; line-height: 1.6;">
+                            <li>在输入框粘贴 TikTok 链接，点右侧【🌐 用浏览器打开】</li>
+                            <li>在打开的页面右键视频 → 【视频另存为】保存 MP4</li>
+                            <li>把保存的视频拖到上方上传区</li>
+                        </ol>
+                        <button class="btn-browser-open" id="browserOpenBtn" onclick="openInBrowser()" style="margin-top: 10px; padding: 8px 16px; background: rgba(107,255,107,0.2); border: 1px solid #6bff6b; border-radius: 6px; color: #6bff6b; cursor: pointer; font-size: 12px; display: none;">
+                            🌐 用浏览器打开视频页面
+                        </button>
+                    </div>
+                </div>
+
+                <hr class="divider">
+
+                <div class="panel-header">
+                    <h2>02. 去水印与转码策略</h2>
+                    <p>L1 无水印源 + L2 角标擦除 + H.264 标准化</p>
+                </div>
+
+                <!-- 去水印强度选择 -->
+                <div class="option-group">
+                    <span class="option-label">去水印强度</span>
+                    <div class="garment-selector">
+                        <label class="radio-card" data-wm="off">
+                            <input type="radio" name="watermarkMode" value="off" onclick="selectWatermarkMode(this)">
+                            <span class="icon">🚫</span>
+                            <span class="label-text">关闭<br><small>仅 L1</small></span>
+                        </label>
+                        <label class="radio-card active" data-wm="auto">
+                            <input type="radio" name="watermarkMode" value="auto" checked onclick="selectWatermarkMode(this)">
+                            <span class="icon">🤖</span>
+                            <span class="label-text">智能<br><small>按平台自动</small></span>
+                        </label>
+                        <label class="radio-card" data-wm="force">
+                            <input type="radio" name="watermarkMode" value="force" onclick="selectWatermarkMode(this)">
+                            <span class="icon">⚡</span>
+                            <span class="label-text">强制<br><small>必走 L2</small></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 转码开关 -->
+                <div class="option-group">
+                    <label class="toggle-row">
+                        <span class="toggle-text">
+                            <span class="toggle-title">转码标准化 (H.264 + AAC)</span>
+                            <span class="toggle-desc">统一格式，规避播放兼容问题，强制偶数尺寸</span>
+                        </span>
+                        <label class="switch">
+                            <input type="checkbox" id="normalizeToggle" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </label>
+                </div>
+
+                <!-- 目标尺寸预设（仅转码开启时生效） -->
+                <div class="option-group" id="sizePresetGroup">
+                    <span class="option-label">输出尺寸预设</span>
+                    <div class="garment-selector">
+                        <label class="radio-card active" data-size="0,0">
+                            <input type="radio" name="sizePreset" value="0,0" checked onclick="selectSizePreset(this)">
+                            <span class="icon">📐</span>
+                            <span class="label-text">保持原尺寸</span>
+                        </label>
+                        <label class="radio-card" data-size="1080,1920">
+                            <input type="radio" name="sizePreset" value="1080,1920" onclick="selectSizePreset(this)">
+                            <span class="icon">📱</span>
+                            <span class="label-text">1080×1920<br><small>竖屏 9:16</small></span>
+                        </label>
+                        <label class="radio-card" data-size="1280,720">
+                            <input type="radio" name="sizePreset" value="1280,720" onclick="selectSizePreset(this)">
+                            <span class="icon">🖥️</span>
+                            <span class="label-text">1280×720<br><small>横屏 16:9</small></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="action-footer">
+                    <button class="btn-glow" id="startActionBtn" disabled onclick="startRepost()">
+                        <span>🚀 启动一键搬运去水印</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右侧：视频信息与结果预览 -->
+            <div class="card preview-panel">
+                <div class="panel-header">
+                    <h2>03. 源视频信息与搬运成果</h2>
+                    <p id="previewStatusText">等待粘贴链接并解析...</p>
+                </div>
+
+                <!-- 进度条模块 -->
+                <div class="progress-container hidden" id="progressContainer">
+                    <div class="progress-bar-header">
+                        <span id="progressStepLabel">正在初始化搬运流水线...</span>
+                        <span class="percentage" id="progressPct">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                </div>
+
+                <!-- 视频信息卡 -->
+                <div class="info-card hidden" id="videoInfoCard">
+                    <div class="info-thumb" id="infoThumb">
+                        <span class="empty-icon">🎬</span>
+                    </div>
+                    <div class="info-meta">
+                        <div class="info-title" id="infoTitle">—</div>
+                        <div class="info-grid">
+                            <div class="info-item"><span>平台</span><b id="infoPlatform">—</b></div>
+                            <div class="info-item"><span>作者</span><b id="infoUploader">—</b></div>
+                            <div class="info-item"><span>时长</span><b id="infoDuration">—</b></div>
+                            <div class="info-item"><span>分辨率</span><b id="infoResolution">—</b></div>
+                            <div class="info-item"><span>水印风险</span><b id="infoWatermarkRisk">—</b></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 视频展示双屏 -->
+                <div class="video-grid" id="videoGrid">
+                    <div class="video-box">
+                        <div class="video-tag before">原始源视频</div>
+                        <video id="sourceVideoPlayer" controls playsinline></video>
+                        <div class="video-empty-state" id="sourceEmpty">
+                            <span class="empty-icon">🎬</span>
+                            <p>解析后的源视频将在此处预览</p>
+                        </div>
+                    </div>
+
+                    <div class="video-box">
+                        <div class="video-tag after">搬运去水印成果</div>
+                        <video id="resultVideoPlayer" controls playsinline></video>
+                        <div class="video-empty-state" id="resultEmpty">
+                            <span class="empty-icon">✨</span>
+                            <p>去水印+转码后的高清视频将在此呈现</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 下载动作条 -->
+                <div class="download-bar hidden" id="downloadBar">
+                    <div class="success-msg">
+                        <span class="check-icon">✓</span>
+                        <span id="successMsgText">搬运去水印完成！L1 无水印源 + L2 角标擦除 + H.264 标准化。</span>
+                    </div>
+                    <a class="btn-download" id="downloadBtn" href="#" download="repost_result.mp4">
+                        <span>📥 立即保存高清 MP4</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>© 2026 Sakura Studio | Repost Engine - L1 CDN Direct + L2 FFmpeg Delogo</p>
+        <p class="sub-text">学姐倾情打造的极简搬运去水印系统 — Windows 绿色直接运行版</p>
+    </footer>
+
+    <script src="/repost.js?v=1.0"></script>
+</body>
+</html>

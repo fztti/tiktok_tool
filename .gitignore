@@ -1,0 +1,26 @@
+# Sensitive config
+.env
+.env.local
+
+# Playwright browsers
+playwright_browsers/
+
+# Python venv
+venv/
+__pycache__/
+*.pyc
+
+# Storage / downloads
+storage/
+batch_exports/
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Test files
+_test_*.py
+
+# Large model files (exceed GitHub 100MB limit)
+backend/clothes_segmenter.onnx
+backend/selfie_multiclass_256x256.tflite

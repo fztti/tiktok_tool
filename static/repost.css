@@ -1,0 +1,281 @@
+/* =========================================================================
+   Sakura Studio - 搬运去水印工作台专属样式
+   复用原 style.css 的设计语言（暗色玻璃拟态 + 樱花粉强调色）
+   仅补充搬运页特有组件，不污染原换色页样式
+   ========================================================================= */
+
+/* 顶部工作台互链导航 */
+.workspace-switch {
+    display: flex;
+    gap: 8px;
+    background: rgba(0, 0, 0, 0.3);
+    padding: 5px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.switch-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-decoration: none;
+    transition: var(--transition);
+    cursor: pointer;
+}
+
+.switch-link:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.switch-link.active {
+    background: rgba(255, 51, 102, 0.15);
+    color: var(--accent-pink);
+    box-shadow: 0 0 12px rgba(255, 51, 102, 0.2);
+}
+
+.switch-icon {
+    font-size: 16px;
+}
+
+/* 选项分组容器 */
+.option-group {
+    margin-top: 18px;
+}
+
+.option-label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* 让 garment-selector 在搬运页支持三列 */
+.option-group .garment-selector {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.option-group .radio-card {
+    flex-direction: column;
+    text-align: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 14px 8px;
+}
+
+.option-group .radio-card .label-text {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.option-group .radio-card .label-text small {
+    font-size: 10px;
+    color: var(--text-secondary);
+    font-weight: 400;
+}
+
+/* 开关行（转码开关） */
+.toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 14px 16px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.toggle-row:hover {
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.toggle-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.toggle-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.toggle-desc {
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+/* iOS 风格开关 */
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 46px;
+    height: 26px;
+    flex-shrink: 0;
+}
+
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.switch .slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 26px;
+    transition: var(--transition);
+}
+
+.switch .slider:before {
+    content: "";
+    position: absolute;
+    height: 20px;
+    width: 20px;
+    left: 3px;
+    bottom: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: var(--transition);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.switch input:checked + .slider {
+    background: var(--accent-gradient);
+}
+
+.switch input:checked + .slider:before {
+    transform: translateX(20px);
+}
+
+/* 视频信息卡 */
+.info-card {
+    display: flex;
+    gap: 16px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 14px;
+    animation: fadeIn 0.4s ease;
+}
+
+.info-thumb {
+    width: 96px;
+    height: 128px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.info-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.info-thumb .empty-icon {
+    font-size: 28px;
+    opacity: 0.4;
+}
+
+.info-meta {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.info-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+
+.info-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: rgba(255, 255, 255, 0.03);
+    padding: 6px 10px;
+    border-radius: 8px;
+}
+
+.info-item span {
+    font-size: 10px;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.info-item b {
+    font-size: 12px;
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+/* 搬运页视频框改为更宽的横向比例，适配多种视频 */
+.preview-panel .video-grid {
+    grid-template-columns: 1fr 1fr;
+}
+
+.preview-panel .video-box {
+    aspect-ratio: 16 / 9;
+    max-height: 320px;
+}
+
+/* 响应式 */
+@media (max-width: 768px) {
+    .workspace-switch .switch-link span:not(.switch-icon) {
+        display: none;
+    }
+
+    .option-group .garment-selector {
+        grid-template-columns: 1fr;
+    }
+
+    .info-card {
+        flex-direction: column;
+    }
+
+    .info-thumb {
+        width: 100%;
+        height: 180px;
+    }
+
+    .info-grid {
+        grid-template-columns: 1fr;
+    }
+}

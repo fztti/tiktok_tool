@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sakura Studio | 批量搬运工作台</title>
+    <meta name="description" content="按关键词批量搜索 TikTok 热门视频，自动去水印下载，一键 ZIP 打包导出。">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/style.css?v=11.0">
+    <link rel="stylesheet" href="/repost.css?v=1.0">
+    <link rel="stylesheet" href="/repost_batch.css?v=3.0">
+</head>
+<body>
+    <div class="bg-glow-1"></div>
+    <div class="bg-glow-2"></div>
+
+    <header class="navbar">
+        <div class="logo-container">
+            <span class="logo-icon">📦</span>
+            <div class="logo-text">
+                <h1>Sakura Studio</h1>
+                <p>Batch Video Repost Engine</p>
+            </div>
+        </div>
+        <nav class="workspace-switch">
+            <a class="switch-link" href="/" title="AI 换色工作台">
+                <span class="switch-icon">🎨</span>
+                <span>换色</span>
+            </a>
+            <a class="switch-link" href="/repost.html" title="单条搬运去水印">
+                <span class="switch-icon">🚚</span>
+                <span>单条搬运</span>
+            </a>
+            <a class="switch-link active" href="/repost_batch.html" title="批量搬运">
+                <span class="switch-icon">📦</span>
+                <span>批量搬运</span>
+            </a>
+        </nav>
+        <div class="badge-status">
+            <span class="pulse-dot"></span>
+            <span>批量引擎 v2.0 运行中</span>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="dashboard-grid">
+            <!-- 左侧：搜索与配置 -->
+            <div class="card control-panel">
+                <div class="panel-header">
+                    <h2>01. 搜索 TikTok 热门视频</h2>
+                    <p>按关键词搜索，自动获取热门视频（基于 Playwright 浏览器自动化引擎）</p>
+                </div>
+
+                <!-- 搜索模式 -->
+                <div id="searchTab">
+                    <div class="search-input-row">
+                        <input type="text" id="searchInput" placeholder="输入关键词，如 dress outfit、连衣裙穿搭" autocomplete="off">
+                        <button class="btn-primary" id="searchBtn" onclick="doSearch()">
+                            <span>搜索</span>
+                        </button>
+                    </div>
+
+                    <div class="category-presets" id="categoryPresets">
+                        <!-- JS 动态渲染 -->
+                    </div>
+
+                    <div class="count-selector">
+                        <span>获取数量：</span>
+                        <select id="countSelect">
+                            <option value="5">5 条</option>
+                            <option value="10" selected>10 条</option>
+                            <option value="20">20 条</option>
+                            <option value="30">30 条</option>
+                            <option value="50">50 条</option>
+                        </select>
+                    </div>
+
+                    <!-- 筛选与排序 -->
+                    <div class="filter-section" id="filterSection">
+                        <div class="filter-header" onclick="toggleFilterPanel()">
+                            <span>🔍 高级筛选与排序</span>
+                            <span class="filter-toggle-icon" id="filterToggleIcon"></span>
+                        </div>
+                        <div class="filter-panel hidden" id="filterPanel">
+                            <div class="filter-row">
+                                <label>最低播放量</label>
+                                <select id="minPlayCount">
+                                    <option value="0">不限</option>
+                                    <option value="10000">1万+</option>
+                                    <option value="50000">5万+</option>
+                                    <option value="100000">10万+</option>
+                                    <option value="500000">50万+</option>
+                                    <option value="1000000">100万+</option>
+                                </select>
+                            </div>
+                            <div class="filter-row">
+                                <label>最低点赞数</label>
+                                <select id="minLikes">
+                                    <option value="0">不限</option>
+                                    <option value="1000">1K+</option>
+                                    <option value="5000">5K+</option>
+                                    <option value="10000">1万+</option>
+                                    <option value="50000">5万+</option>
+                                </select>
+                            </div>
+                            <div class="filter-row">
+                                <label>视频时长</label>
+                                <select id="durationFilter">
+                                    <option value="0">不限</option>
+                                    <option value="15">≤ 15秒（短视频）</option>
+                                    <option value="30">≤ 30秒</option>
+                                    <option value="60">≤ 60秒</option>
+                                    <option value="180">≤ 3分钟</option>
+                                </select>
+                            </div>
+                            <div class="filter-row">
+                                <label>排序方式</label>
+                                <select id="sortBy">
+                                    <option value="weight">综合权重（推荐）</option>
+                                    <option value="create_time">发布时间 ↓</option>
+                                    <option value="play_count">播放量 ↓</option>
+                                    <option value="likes">点赞数 ↓</option>
+                                    <option value="duration">时长 ↓</option>
+                                </select>
+                            </div>
+                            <div class="filter-row">
+                                <label>TikTok 排序</label>
+                                <select id="sortType">
+                                    <option value="top">综合排序（高权重）</option>
+                                    <option value="latest">最新发布</option>
+                                </select>
+                            </div>
+                            <div class="filter-row">
+                                <label>发布时间</label>
+                                <select id="publishTime">
+                                    <option value="0">不限</option>
+                                    <option value="7">最近一周</option>
+                                    <option value="30">最近一月</option>
+                                    <option value="365">最近一年</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="divider">
+
+                <div class="panel-header">
+                    <h2>02. 下载配置</h2>
+                    <p>去水印策略与转码设置</p>
+                </div>
+
+                <div class="option-group">
+                    <span class="option-label">去水印强度</span>
+                    <div class="garment-selector">
+                        <label class="radio-card" data-wm="off">
+                            <input type="radio" name="watermarkMode" value="off" onclick="selectWatermarkMode(this)">
+                            <span class="icon">🚫</span>
+                            <span class="label-text">关闭<br><small>仅 L1</small></span>
+                        </label>
+                        <label class="radio-card active" data-wm="auto">
+                            <input type="radio" name="watermarkMode" value="auto" checked onclick="selectWatermarkMode(this)">
+                            <span class="icon">🤖</span>
+                            <span class="label-text">智能<br><small>按平台自动</small></span>
+                        </label>
+                        <label class="radio-card" data-wm="force">
+                            <input type="radio" name="watermarkMode" value="force" onclick="selectWatermarkMode(this)">
+                            <span class="icon">⚡</span>
+                            <span class="label-text">强制<br><small>必走 L2</small></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="option-group">
+                    <label class="toggle-row">
+                        <span class="toggle-text">
+                            <span class="toggle-title">转码标准化 (H.264 + AAC)</span>
+                            <span class="toggle-desc">统一格式，强制偶数尺寸</span>
+                        </span>
+                        <label class="switch">
+                            <input type="checkbox" id="normalizeToggle" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </label>
+                </div>
+
+                <div class="action-footer">
+                    <button class="btn-glow" id="startBatchBtn" disabled onclick="startBatchDownload()">
+                        <span>🚀 启动批量下载</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右侧：结果列表与导出 -->
+            <div class="card preview-panel">
+                <div class="panel-header">
+                    <h2>03. 搜索结果与下载进度</h2>
+                    <p id="resultsStatusText">输入关键词开始搜索...</p>
+                </div>
+
+                <!-- 全选栏 -->
+                <div class="select-all-bar hidden" id="selectAllBar">
+                    <label>
+                        <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this.checked)">
+                        <span>全选</span>
+                    </label>
+                    <span class="batch-stats" id="batchStats">共 0 条</span>
+                </div>
+
+                <!-- 结果列表 -->
+                <div class="results-list" id="resultsList">
+                    <div class="empty-results" id="emptyResults">
+                        <div class="empty-icon">📦</div>
+                        <p>搜索结果将在此处展示</p>
+                    </div>
+                </div>
+
+                <!-- 整体进度 -->
+                <div class="batch-progress-container hidden" id="batchProgress">
+                    <div class="batch-progress-header">
+                        <span class="batch-progress-label" id="batchProgressLabel">准备下载...</span>
+                        <span class="batch-progress-pct" id="batchProgressPct">0%</span>
+                    </div>
+                    <div class="batch-progress-track">
+                        <div class="batch-progress-fill" id="batchProgressFill" style="width:0%"></div>
+                    </div>
+                </div>
+
+                <!-- 导出按钮 -->
+                <div class="export-bar hidden" id="exportBar">
+                    <a class="btn-export" id="zipExportBtn" href="#" download>
+                        📦 ZIP 打包下载
+                    </a>
+                    <a class="btn-export csv" id="csvExportBtn" href="#" download>
+                        📄 CSV 元数据导出
+                    </a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>&copy; 2026 Sakura Studio | Batch Repost Engine v2.0 - Playwright 浏览器自动化搜索 + 并发下载 + 一键导出</p>
+        <p class="sub-text">学姐倾情打造的批量搬运系统 — 搜索 &rarr; 下载 &rarr; 导出一条龙</p>
+    </footer>
+
+    <script src="/repost_batch.js?v=3.0"></script>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sakura Studio | TikTok 智能穿搭 AI 换色工作台</title>
+    <meta name="description" content="基于 SAM2 与物理光影 Lab 空间锁定的全自动短视频穿搭一键换色工具，零边缘闪烁，完美保留面料质感与动态高光。">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/style.css?v=11.0">
+</head>
+<body>
+    <div class="bg-glow-1"></div>
+    <div class="bg-glow-2"></div>
+
+    <header class="navbar">
+        <div class="logo-container">
+            <span class="logo-icon">🌸</span>
+            <div class="logo-text">
+                <h1>Sakura Studio</h1>
+                <p>AI Garment Retargeting Engine</p>
+            </div>
+        </div>
+        <!-- 工作台互链入口 -->
+        <nav class="workspace-switch">
+            <a class="switch-link active" href="/" title="AI 换色工作台">
+                <span class="switch-icon">🎨</span>
+                <span>换色</span>
+            </a>
+            <a class="switch-link" href="/repost.html" title="单条搬运去水印">
+                <span class="switch-icon">🚚</span>
+                <span>单条搬运</span>
+            </a>
+            <a class="switch-link" href="/repost_batch.html" title="批量搬运">
+                <span class="switch-icon">📦</span>
+                <span>批量搬运</span>
+            </a>
+        </nav>
+        <div class="badge-status">
+            <span class="pulse-dot"></span>
+            <span>物理光影引擎 v2.0 运行中</span>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- 核心控制板面 -->
+        <section class="dashboard-grid">
+            <!-- 左侧：输入与调色控制台 -->
+            <div class="card control-panel" id="controlPanel">
+                <div class="panel-header">
+                    <h2>01. 视频素材载入</h2>
+                    <p>支持 TikTok、抖音或直链一键解析无水印源片</p>
+                </div>
+
+                <div class="input-tabs">
+                    <button class="tab-btn active" id="tabUrlBtn" onclick="switchTab('url')">🔗 粘贴短视频链接</button>
+                    <button class="tab-btn" id="tabFileBtn" onclick="switchTab('file')">📁 拖拽/上传本地 MP4</button>
+                </div>
+
+                <!-- URL 输入区 -->
+                <div class="tab-content active" id="urlTab">
+                    <div class="input-group">
+                        <input type="text" id="videoUrlInput" placeholder="在此粘贴 TikTok / 抖音视频分享链接..." autocomplete="off">
+                        <button class="btn-primary" id="parseUrlBtn" onclick="parseVideoUrl()">
+                            <span>立即解析</span>
+                            <div class="loader-spinner" id="urlSpinner"></div>
+                        </button>
+                    </div>
+                    <p class="helper-text">💡 提示：支持各种短链或直链，自动剥离无水印视频与原始 BGM</p>
+                </div>
+
+                <!-- 本地上传区 -->
+                <div class="tab-content" id="fileTab">
+                    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+                        <div class="drop-icon">☁️</div>
+                        <p>点击选择视频文件或拖拽至此</p>
+                        <span>支持 MP4, MOV 格式 (最大 200MB)</span>
+                        <input type="file" id="fileInput" accept="video/mp4,video/quicktime" hidden onchange="handleFileUpload(event)">
+                    </div>
+                </div>
+
+                <hr class="divider">
+
+                <div class="panel-header">
+                    <h2>02. 目标衣物定位</h2>
+                    <p>智能自适应人体分割与遮罩过滤</p>
+                </div>
+
+                <div class="garment-selector">
+                    <label class="radio-card active">
+                        <input type="radio" name="garmentType" value="upper" checked onclick="selectGarment(this)">
+                        <span class="icon">👕</span>
+                        <span class="label-text">上半身 / 上衣</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="garmentType" value="lower" onclick="selectGarment(this)">
+                        <span class="icon">👖</span>
+                        <span class="label-text">下半身 / 裙裤</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="garmentType" value="dress" onclick="selectGarment(this)">
+                        <span class="icon">👗</span>
+                        <span class="label-text">全身 / 连衣长裙</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="garmentType" value="all" onclick="selectGarment(this)">
+                        <span class="icon">✨</span>
+                        <span class="label-text">全智能自适应</span>
+                    </label>
+                </div>
+
+                <hr class="divider">
+
+                <div class="panel-header">
+                    <h2>03. 色彩空间锁定与预设</h2>
+                    <p>Lab 物理空间光影保留调色盘</p>
+                </div>
+
+                <div class="color-studio">
+                    <div class="color-picker-wrapper">
+                        <input type="color" id="hexColorPicker" value="#FF3366" onchange="updateHexDisplay(this.value)">
+                        <div class="color-info">
+                            <span>HEX 目标色标</span>
+                            <input type="text" id="hexInputDisplay" value="#FF3366" maxlength="7" onchange="updatePickerFromText(this.value)">
+                        </div>
+                    </div>
+
+                    <!-- 品牌趋势预设色 -->
+                    <div class="preset-palettes">
+                        <span>年度趋势预设：</span>
+                        <div class="palette-grid">
+                            <button class="color-dot" style="background: #E8A598;" title="莫兰迪粉" onclick="applyPreset('#E8A598')"></button>
+                            <button class="color-dot" style="background: #7698B3;" title="冰川湖蓝" onclick="applyPreset('#7698B3')"></button>
+                            <button class="color-dot" style="background: #8A9A86;" title="鼠尾草绿" onclick="applyPreset('#8A9A86')"></button>
+                            <button class="color-dot" style="background: #D9C5B2;" title="燕麦米灰" onclick="applyPreset('#D9C5B2')"></button>
+                            <button class="color-dot" style="background: #3B3C36;" title="暗夜黑青" onclick="applyPreset('#3B3C36')"></button>
+                            <button class="color-dot" style="background: #6B4E71;" title="天鹅绒灰紫" onclick="applyPreset('#6B4E71')"></button>
+                            <button class="color-dot" style="background: #C5283D;" title="复古红宝石" onclick="applyPreset('#C5283D')"></button>
+                            <button class="color-dot" style="background: #0047AB;" title="克莱因纯蓝" onclick="applyPreset('#0047AB')"></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>换色光影渗透强度 (Intensity)</span>
+                        <span id="intensityVal">85%</span>
+                    </div>
+                    <input type="range" id="intensitySlider" min="0.5" max="1.0" step="0.05" value="0.85" oninput="document.getElementById('intensityVal').innerText = Math.round(this.value * 100) + '%'">
+                </div>
+
+                <div class="action-footer">
+                    <button class="btn-glow" id="startActionBtn" disabled onclick="startColorReplacement()">
+                        <span>⚡ 启动一键 AI 物理光影换色</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右侧：实时监测与双屏视频预览 -->
+            <div class="card preview-panel" id="previewPanel">
+                <div class="panel-header">
+                    <h2>04. 视觉对焦与成果鉴别</h2>
+                    <p id="previewStatusText">等待导入源视频素材...</p>
+                </div>
+
+                <!-- 进度条模块 (隐藏，触发时展开) -->
+                <div class="progress-container hidden" id="progressContainer">
+                    <div class="progress-bar-header">
+                        <span id="progressStepLabel">正在初始化时序记忆跟踪...</span>
+                        <span class="percentage" id="progressPct">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                </div>
+
+                <!-- 视频展示双屏 (Before & After) -->
+                <div class="video-grid" id="videoGrid">
+                    <div class="video-box">
+                        <div class="video-tag before">原始视频 (Original)</div>
+                        <video id="sourceVideoPlayer" controls playsinline></video>
+                        <div class="video-empty-state" id="sourceEmpty">
+                            <span class="empty-icon">🎬</span>
+                            <p>解析后的原始视频将在此处预览</p>
+                        </div>
+                    </div>
+
+                    <div class="video-box">
+                        <div class="video-tag after">AI 换色渲染 (Retargeted)</div>
+                        <video id="resultVideoPlayer" controls playsinline></video>
+                        <div class="video-empty-state" id="resultEmpty">
+                            <span class="empty-icon">✨</span>
+                            <p>AI 换色完毕的高清视频将在此呈现</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 下载动作条 -->
+                <div class="download-bar hidden" id="downloadBar">
+                    <div class="success-msg">
+                        <span class="check-icon">✓</span>
+                        <span>物理光影换色完成！全时序无边缘闪烁，背景音频无缝缝合。</span>
+                    </div>
+                    <a class="btn-download" id="downloadBtn" href="#" download="tiktok_retargeted.mp4">
+                        <span>📥 立即保存下载高清 MP4</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>© 2026 Sakura Studio | Powered by Lab Lightness-Preserving & MediaPipe AI Engine</p>
+        <p class="sub-text">学姐倾情打造的高阶极简换色系统 — Windows 绿色直接运行版</p>
+    </footer>
+
+    <script src="/app.js?v=11.0"></script>
+</body>
+</html>
