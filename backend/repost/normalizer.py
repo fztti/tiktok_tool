@@ -23,6 +23,7 @@ def normalize(
     output_path: str,
     target_width: int = 0,   # 0 表示保持原宽（偶数对齐）
     target_height: int = 0,
+    crf: int = 23,
     progress_callback=None,
 ) -> dict:
     """
@@ -33,6 +34,7 @@ def normalize(
         output_path: 输出视频
         target_width: 目标宽度（0=保持原宽，强制偶数对齐）
         target_height: 目标高度（0=保持原高，强制偶数对齐）
+        crf: H.264 质量参数（18-28，越低质量越高体积越大，搬运推荐 23-25）
         progress_callback: 进度回调
 
     Returns:
@@ -57,7 +59,7 @@ def normalize(
         ffmpeg_exe, '-y',
         '-i', input_path,
         '-vf', vf,
-        '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
+        '-c:v', 'libx264', '-preset', 'medium', '-crf', str(crf),
         '-pix_fmt', 'yuv420p',
         '-c:a', 'aac', '-b:a', '192k',
         '-movflags', '+faststart',

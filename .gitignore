@@ -24,3 +24,13 @@ _test_*.py
 # Large model files (exceed GitHub 100MB limit)
 backend/clothes_segmenter.onnx
 backend/selfie_multiclass_256x256.tflite
+FastSAM-s.pt
+
+# Research / temp directories
+_propainter_src/
+_watermark_remover_src/
+_search_screenshot.png
+debug.log
+
+# Development docs
+watermark_v5_optimization.md

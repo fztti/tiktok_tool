@@ -66,7 +66,12 @@ def parse_and_download(url: str, output_dir: str, prefer_watermarked: bool = Fal
         if res.get('status') == 'success':
             return res
 
-        # tikwm 失败 → Playwright 浏览器直接下载（更可靠，直接从源站获取）
+        # tikwm 失败 → 备用 API 源轮询
+        res_alt = _parse_via_alternative_apis(url, output_dir)
+        if res_alt.get('status') == 'success':
+            return res_alt
+
+        # 备用 API 也失败 → Playwright 浏览器直接下载
         res_pw = _parse_via_playwright(url, output_dir)
         if res_pw.get('status') == 'success':
             return res_pw
@@ -76,10 +81,12 @@ def parse_and_download(url: str, output_dir: str, prefer_watermarked: bool = Fal
         if res_ydl.get('status') == 'success':
             return res_ydl
 
-        # 三个都失败，返回最友好的错误
+        # 所有策略都失败，返回最友好的错误
         errors = []
         if res.get('message'):
             errors.append(f"tikwm: {res['message']}")
+        if res_alt.get('message'):
+            errors.append(f"alt_api: {res_alt['message']}")
         if res_pw.get('message'):
             errors.append(f"playwright: {res_pw['message']}")
         if res_ydl.get('message'):
@@ -216,6 +223,127 @@ def _parse_via_tikwm(url: str, output_dir: str, prefer_watermarked: bool = False
     except Exception as e:
         print(f"[tikwm] 外层异常: {str(e)}", file=_sys.stderr, flush=True)
         return {'status': 'error', 'message': f'tikwm 解析异常: {str(e)}'}
+
+
+# =========================================================================
+# 备用 API 源轮询（当 tikwm 不可用时，尝试多个第三方 API）
+# 每个源都有独立的请求超时和限流，互不影响
+# =========================================================================
+
+_ALTERNATIVE_API_URLS = [
+    # tiktokio.com — 免费 API，返回无水印 URL
+    {
+        'url': 'https://tiktokio.com/api/v1/tiktok/',
+        'method': 'POST',
+        'headers': {'Content-Type': 'application/x-www-form-urlencoded'},
+        'data': lambda u: f'url={u}&hd=1',
+        'parse': lambda d: d.get('data', {}).get('play', '') or d.get('data', {}).get('wmplay', ''),
+        'title_field': lambda d: d.get('data', {}).get('title', ''),
+        'author_field': lambda d: d.get('data', {}).get('author', {}).get('nickname', '') if isinstance(d.get('data', {}).get('author'), dict) else '',
+        'cover_field': lambda d: d.get('data', {}).get('cover', '') or d.get('data', {}).get('origin_cover', ''),
+    },
+    # snaptik.app — 另一个免费 API
+    {
+        'url': 'https://snaptik.app/api/v2/',
+        'method': 'POST',
+        'headers': {'Content-Type': 'application/x-www-form-urlencoded'},
+        'data': lambda u: f'url={u}',
+        'parse': lambda d: d.get('data', {}).get('play', '') or d.get('data', {}).get('download', '') or '',
+        'title_field': lambda d: d.get('data', {}).get('title', ''),
+        'author_field': lambda d: d.get('data', {}).get('author', {}).get('nickname', '') if isinstance(d.get('data', {}).get('author'), dict) else '',
+        'cover_field': lambda d: d.get('data', {}).get('cover', '') or '',
+    },
+]
+
+
+def _parse_via_alternative_apis(url: str, output_dir: str) -> Dict[str, Any]:
+    """
+    通过备用 API 源轮询解析 TikTok 视频
+
+    当 tikwm 不可用时，依次尝试多个第三方 API。
+    每个 API 都有独立的请求超时，单点失败不影响后续尝试。
+    """
+    os.makedirs(output_dir, exist_ok=True)
+    task_id = str(uuid.uuid4())[:8]
+    timestamp = int(time.time())
+
+    import sys as _sys
+
+    for api_cfg in _ALTERNATIVE_API_URLS:
+        try:
+            api_name = api_cfg['url'].split('/')[2]
+            print(f"[alt_api] 尝试请求: {api_name}", file=_sys.stderr, flush=True)
+
+            resp = requests.post(
+                api_cfg['url'],
+                data=api_cfg['data'](url),
+                headers=api_cfg['headers'],
+                timeout=15,
+            )
+
+            if resp.status_code != 200:
+                print(f"[alt_api] {api_name} HTTP {resp.status_code}", file=_sys.stderr, flush=True)
+                continue
+
+            data = resp.json()
+            if not data or not data.get('data'):
+                print(f"[alt_api] {api_name} 返回空数据", file=_sys.stderr, flush=True)
+                continue
+
+            d = data['data']
+            play_url = api_cfg['parse'](data)
+            if not play_url:
+                print(f"[alt_api] {api_name} 未返回视频 URL", file=_sys.stderr, flush=True)
+                continue
+
+            title = api_cfg['title_field'](data) or f'tiktok_{task_id}'
+            uploader = api_cfg['author_field'](data) or ''
+            thumbnail = api_cfg['cover_field'](data) or ''
+
+            # 下载视频文件
+            video_filename = f'repost_src_{task_id}_{timestamp}.mp4'
+            video_path = os.path.join(output_dir, video_filename)
+
+            dl_resp = requests.get(play_url, stream=True, timeout=60, headers={
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            })
+            if dl_resp.status_code != 200:
+                print(f"[alt_api] {api_name} 视频下载失败: HTTP {dl_resp.status_code}", file=_sys.stderr, flush=True)
+                continue
+
+            with open(video_path, 'wb') as f:
+                for chunk in dl_resp.iter_content(chunk_size=8192):
+                    if chunk:
+                        f.write(chunk)
+
+            file_size = os.path.getsize(video_path)
+            print(f"[alt_api] {api_name} 成功下载: {file_size} bytes", file=_sys.stderr, flush=True)
+
+            return {
+                'status': 'success',
+                'task_id': task_id,
+                'title': title,
+                'duration': 0,
+                'width': 0,
+                'height': 0,
+                'video_path': video_path,
+                'thumbnail': thumbnail,
+                'uploader': uploader,
+                'platform': 'tiktok',
+                'has_watermark_risk': True,
+            }
+
+        except requests.exceptions.Timeout:
+            print(f"[alt_api] {api_cfg['url'].split('/')[2]} 请求超时", file=_sys.stderr, flush=True)
+            continue
+        except Exception as e:
+            print(f"[alt_api] {api_cfg['url'].split('/')[2]} 异常: {e}", file=_sys.stderr, flush=True)
+            continue
+
+    return {
+        'status': 'error',
+        'message': '所有备用 API 均失败',
+    }
 
 
 # =========================================================================
