@@ -7,15 +7,26 @@
   - 实时进度回调，供 SSE 推送
   - 部分失败不影响其他视频
 """
+
 import os
 import time
 import threading
+import shutil
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Callable, Optional
 
+from backend.utils import logger
 from .parser import parse_and_download
 from .watermark_remover import remove_watermark
 from .normalizer import normalize
+
+
+def _make_progress_callback(video: Dict[str, Any]) -> Callable:
+    """
+    创建安全的进度回调闭包。
+    使用函数工厂避免 lambda 在循环中的闭包陷阱。
+    """
+    return lambda p: video.__setitem__('progress', p)
 
 
 def run_batch_download(
@@ -121,12 +132,6 @@ def _download_single_video(
 ) -> Dict[str, Any]:
     """
     下载单个视频（L1 解析下载 → L2 去水印 → 转码）
-
-    Args:
-        video: 视频信息字典（含 url, title 等）
-
-    Returns:
-        dict: {status, output_path, result_url, message}
     """
     url = video.get('url')
     video_id = video.get('id', '')
@@ -140,7 +145,6 @@ def _download_single_video(
 
     try:
         # 步骤 1: L1 解析下载源视频
-        # 如果 url 已经是直链（http 开头且非 tiktok.com），parse_and_download 会走 yt-dlp
         parse_res = parse_and_download(url, storage_dir, prefer_watermarked=False)
         if parse_res.get('status') != 'success':
             return {'status': 'error', 'message': f"L1 下载失败: {parse_res.get('message', '')}"}
@@ -149,7 +153,7 @@ def _download_single_video(
         video['source_path'] = source_path
         video['progress'] = 40
 
-        # 更新视频信息（tikwm 搜索结果可能缺字段，用解析结果补全）
+        # 更新视频信息
         if parse_res.get('title'):
             video['title'] = parse_res['title'][:200]
         if parse_res.get('duration'):
@@ -177,11 +181,10 @@ def _download_single_video(
                 video_path=current_input,
                 output_path=l2_output,
                 platform=platform,
-                progress_callback=lambda p: video.__setitem__('progress', p),
+                progress_callback=_make_progress_callback(video),
             )
             if l2_res.get('status') == 'success':
                 current_input = l2_res['output_path']
-            # L2 失败不致命，回退到 L1 结果继续转码
 
         video['progress'] = 70
 
@@ -196,19 +199,17 @@ def _download_single_video(
                 output_path=norm_output,
                 target_width=target_width,
                 target_height=target_height,
-                progress_callback=lambda p: video.__setitem__('progress', p),
+                progress_callback=_make_progress_callback(video),
             )
             if norm_res.get('status') == 'success':
                 final_path = norm_res['output_path']
             else:
                 return {'status': 'error', 'message': f"转码失败: {norm_res.get('message', '')}"}
         else:
-            # 不转码，直接复制 L1/L2 结果
             final_path = os.path.join(
                 storage_dir,
                 f'batch_final_{video_id}_{int(time.time())}.mp4'
             )
-            import shutil
             shutil.copy2(current_input, final_path)
 
         video['progress'] = 100
@@ -251,13 +252,10 @@ def create_zip_export(
     try:
         with zipfile.ZipFile(export_path, 'w', zipfile.ZIP_DEFLATED) as zf:
             for i, v in enumerate(completed):
-                # 生成安全的文件名
                 safe_title = ''.join(
                     c for c in v.get('title', 'video') if c.isalnum() or c in '-_ '
                 ).strip()[:50] or 'video'
-                file_ext = '.mp4'
-                filename = f'{i+1:02d}_{safe_title}{file_ext}'
-
+                filename = f'{i+1:02d}_{safe_title}.mp4'
                 zf.write(v['result_path'], filename)
 
                 if progress_callback:

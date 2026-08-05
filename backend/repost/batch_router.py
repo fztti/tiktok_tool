@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from backend.config import STORAGE_DIR
 from .batch_searcher import search_videos_async, search_videos, list_categories, search_by_keywords_multi, _get_related_keywords
 from .batch_downloader import run_batch_download, create_zip_export
 
@@ -430,10 +431,8 @@ async def export_csv(task_id: str):
 
 def _storage_dir() -> str:
     """获取/创建存储目录"""
-    base = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    storage = os.path.join(base, 'storage')
-    os.makedirs(storage, exist_ok=True)
-    return storage
+    os.makedirs(STORAGE_DIR, exist_ok=True)
+    return STORAGE_DIR
 
 
 def _serialize_task(task: dict) -> dict:

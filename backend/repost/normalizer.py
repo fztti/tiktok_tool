@@ -4,18 +4,12 @@
 统一输出 MP4 H.264 + AAC，确保播放兼容性与搬运规范。
 强制偶数尺寸对齐，规避 H.264 编码 "width not divisible by 2" 报错。
 """
+
 import os
 import re
 import subprocess
 
-import imageio_ffmpeg
-
-
-def get_ffmpeg_exe() -> str:
-    try:
-        return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:
-        return 'ffmpeg'
+from backend.utils import get_ffmpeg_exe, logger
 
 
 def normalize(
@@ -47,12 +41,10 @@ def normalize(
 
     # 尺寸滤镜：强制偶数对齐，避免 H.264 编码报错
     if target_width > 0 and target_height > 0:
-        # 显式指定尺寸时，强制偶数
         tw = target_width if target_width % 2 == 0 else target_width + 1
         th = target_height if target_height % 2 == 0 else target_height + 1
         vf = f'scale={tw}:{th}:flags=lanczos'
     else:
-        # 保持原分辨率，但强制偶数：-2 表示自动对齐到最近的偶数
         vf = 'scale=trunc(iw/2)*2:trunc(ih/2)*2'
 
     cmd = [
@@ -84,6 +76,7 @@ def normalize(
             'height': h,
         }
     except Exception as e:
+        logger.error(f"转码异常: {e}")
         return {'status': 'error', 'message': f'转码异常: {str(e)}'}
 
 

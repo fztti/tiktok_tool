@@ -5,6 +5,8 @@
 
 let currentTaskId = null;
 let pollInterval = null;
+let pollRetryCount = 0;
+const POLL_MAX_RETRIES = 5;
 
 // ---------------------------------------------------------------------
 // UI 交互：Tab 切换（链接 vs 本地上传）
@@ -265,6 +267,7 @@ async function startRepost() {
 
         if (pollInterval) clearInterval(pollInterval);
         pollInterval = setInterval(pollTaskStatus, 800);
+        pollRetryCount = 0;
     } catch (err) {
         alert(`❌ 启动搬运失败: ${err.message}`);
         resetBtnState();
@@ -279,6 +282,9 @@ async function pollTaskStatus() {
 
     try {
         const response = await fetch(`/api/repost/status/${currentTaskId}`);
+        // 重置重试计数（成功响应）
+        pollRetryCount = 0;
+
         const data = await response.json();
 
         const pct = data.progress || 0;
@@ -332,7 +338,17 @@ async function pollTaskStatus() {
             document.getElementById('progressContainer').classList.add('hidden');
         }
     } catch (err) {
-        console.error('查询任务进度报错:', err);
+        pollRetryCount++;
+        console.error(`查询任务进度报错 (第 ${pollRetryCount} 次):`, err);
+
+        if (pollRetryCount >= POLL_MAX_RETRIES) {
+            // 超过最大重试次数，停止轮询并提示用户
+            clearInterval(pollInterval);
+            const stepLabel = document.getElementById('progressStepLabel');
+            stepLabel.innerText = '⚠️ 连接服务器失败，请检查服务是否运行正常';
+            alert(`学姐提醒：与服务器连接中断（已重试 ${POLL_MAX_RETRIES} 次），请刷新页面重试。`);
+            resetBtnState();
+        }
     }
 }
 

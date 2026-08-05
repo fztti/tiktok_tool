@@ -10,11 +10,14 @@ import time
 import uuid
 import shutil
 import threading
+import subprocess
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, UploadFile, File
 from pydantic import BaseModel
 
+from backend.config import STORAGE_DIR
+from backend.utils import get_ffmpeg_exe, logger
 from .parser import parse_and_download, is_supported_video_url
 from .watermark_remover import remove_watermark
 from .normalizer import normalize
@@ -111,7 +114,9 @@ async def upload_file(file: UploadFile = File(...)):
 
     task_id = str(uuid.uuid4())[:8]
     timestamp = int(time.time())
-    ext = file.filename.split('.')[-1] if '.' in file.filename else 'mp4'
+    # 使用 basename 防止路径穿越攻击
+    safe_filename = os.path.basename(file.filename)
+    ext = safe_filename.split('.')[-1] if '.' in safe_filename else 'mp4'
     # 仅允许视频格式
     if ext.lower() not in ('mp4', 'mov', 'avi', 'mkv', 'webm', 'flv'):
         ext = 'mp4'
@@ -128,7 +133,7 @@ async def upload_file(file: UploadFile = File(...)):
 
     REPOST_TASKS[task_id] = {
         'task_id': task_id,
-        'title': file.filename,
+        'title': safe_filename,  # 使用 basename 后的安全文件名
         'platform': 'upload',  # 本地上传标记
         'duration': 0,
         'width': 0,
@@ -147,7 +152,7 @@ async def upload_file(file: UploadFile = File(...)):
     return {
         'status': 'success',
         'task_id': task_id,
-        'title': file.filename,
+        'title': safe_filename,  # 使用 basename 后的安全文件名
         'platform': 'upload',
         'duration': 0,
         'width': 0,
@@ -218,12 +223,7 @@ async def debug_regions(task_id: str):
     if not source_video or not os.path.exists(source_video):
         raise HTTPException(status_code=400, detail='源视频文件不存在')
 
-    import subprocess
-    import imageio_ffmpeg
-    try:
-        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:
-        ffmpeg_exe = 'ffmpeg'
+    ffmpeg_exe = get_ffmpeg_exe()
 
     # 截取视频第 1 秒画面，导出为 PNG
     debug_filename = f'repost_debug_{task_id}.png'
@@ -331,12 +331,9 @@ def _run_repost_pipeline(
 # ------------------------------------------------------------------
 
 def _storage_dir() -> str:
-    """获取/创建搬运结果存储目录（复用 app.py 的 storage 目录）"""
-    # router.py 在 backend/repost/ 下，向上三层到项目根目录
-    base = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    storage = os.path.join(base, 'storage')
-    os.makedirs(storage, exist_ok=True)
-    return storage
+    """获取/创建搬运结果存储目录"""
+    os.makedirs(STORAGE_DIR, exist_ok=True)
+    return STORAGE_DIR
 
 
 def _tmp_path(task_id: str, tag: str) -> str:

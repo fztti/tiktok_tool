@@ -19,16 +19,15 @@ v7.0 核心改进（对比 v6.0 手动 LAMA 加载）：
 """
 
 import os
-import re
 import subprocess
 import shutil
 import tempfile
 from typing import Optional, List, Tuple, Callable
-from pathlib import Path
 
 import cv2
 import numpy as np
-import imageio_ffmpeg
+
+from backend.utils import get_ffmpeg_exe, get_ffmpeg_version, logger
 
 
 # ============================================================
@@ -81,31 +80,6 @@ def _check_iopaint_available() -> bool:
         return r.returncode == 0
     except Exception:
         return False
-
-
-# ============================================================
-# FFmpeg 工具函数
-# ============================================================
-def get_ffmpeg_exe() -> str:
-    """获取内置 ffmpeg 可执行文件路径"""
-    try:
-        return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:
-        return "ffmpeg"
-
-
-def get_ffmpeg_version() -> str:
-    """获取 ffmpeg 版本号"""
-    try:
-        exe = get_ffmpeg_exe()
-        r = subprocess.run(
-            [exe, "-version"], capture_output=True, text=True, timeout=10
-        )
-        first_line = r.stdout.split("\n")[0] if r.stdout else ""
-        m = re.search(r"ffmpeg version (\S+)", first_line)
-        return m.group(1) if m else "unknown"
-    except Exception:
-        return "unknown"
 
 
 def _get_video_info(video_path: str) -> Optional[dict]:
@@ -309,7 +283,7 @@ def remove_watermark_iopaint(
             "-pix_fmt", "yuv420p",
             os.path.join(frames_dir, "%08d.png"),
         ]
-        print(f"[watermark_remover] 提取帧到: {frames_dir}", flush=True)
+        logger.info(f"提取帧到: {frames_dir}")
         res = subprocess.run(
             extract_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300
         )
@@ -324,10 +298,9 @@ def remove_watermark_iopaint(
         if actual_frames == 0:
             raise RuntimeError("未提取到任何帧")
 
-        print(
-            f"[watermark_remover] 共 {actual_frames} 帧，"
+        logger.info(
+            f"共 {actual_frames} 帧，"
             f"水印区域={pixel_regions}, model={model}",
-            flush=True,
         )
 
         if progress_callback:
@@ -336,7 +309,7 @@ def remove_watermark_iopaint(
         # 6. 生成水印遮罩图像
         mask_path = os.path.join(temp_dir, "mask.png")
         _generate_mask_image(width, height, pixel_regions, mask_path)
-        print(f"[watermark_remover] 生成遮罩: {mask_path}", flush=True)
+        logger.info(f"生成遮罩: {mask_path}")
 
         if progress_callback:
             progress_callback(30)
@@ -348,7 +321,7 @@ def remove_watermark_iopaint(
             f'{iopaint_cmd} run --model={model} --device={device} '
             f'--image="{frames_dir}" --mask="{mask_path}" --output="{inpainted_dir}"'
         )
-        print(f"[watermark_remover] 启动 IOPaint 批量修复: {run_cmd}", flush=True)
+        logger.info(f"启动 IOPaint 批量修复: {run_cmd}")
 
         # 使用 shell=True 确保命令解析正确
         res = subprocess.run(
@@ -363,7 +336,7 @@ def remove_watermark_iopaint(
             err = res.stderr.decode("utf-8", errors="ignore")[-500:]
             raise RuntimeError(f"IOPaint 修复失败: {err}")
 
-        print(f"[watermark_remover] IOPaint 批量修复完成", flush=True)
+        logger.info("IOPaint 批量修复完成")
 
         if progress_callback:
             progress_callback(75)
@@ -403,7 +376,7 @@ def remove_watermark_iopaint(
                 "-movflags", "+faststart",
                 output_path,
             ]
-            print(f"[watermark_remover] 重新编码（含音频）...", flush=True)
+            logger.info("重新编码（含音频）...")
         else:
             reencode_cmd = [
                 ffmpeg_exe, "-y",
@@ -418,7 +391,7 @@ def remove_watermark_iopaint(
                 "-movflags", "+faststart",
                 output_path,
             ]
-            print(f"[watermark_remover] 重新编码（无音频）...", flush=True)
+            logger.info("重新编码（无音频）...")
 
         res = subprocess.run(
             reencode_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600
@@ -432,10 +405,7 @@ def remove_watermark_iopaint(
 
         # 验证输出
         out_size = os.path.getsize(output_path)
-        print(
-            f"[watermark_remover] IOPaint 去水印完成: {output_path} ({out_size / 1024:.1f}KB)",
-            flush=True,
-        )
+        logger.info(f"IOPaint 去水印完成: {output_path} ({out_size / 1024:.1f}KB)")
 
         return {
             "status": "success",
@@ -606,7 +576,7 @@ def remove_watermark(
         return result
 
     # IOPaint 失败，降级到 delogo
-    print(f"[watermark_remover] IOPaint 失败，降级到 delogo: {result.get('message')}", flush=True)
+    logger.warning(f"IOPaint 失败，降级到 delogo: {result.get('message')}")
     delogo_result = _remove_watermark_delogo(
         video_path, output_path, target_regions, crf, progress_callback
     )
@@ -662,9 +632,9 @@ def _remove_watermark_delogo(
 
     ffmpeg_exe = get_ffmpeg_exe()
     ffmpeg_version = get_ffmpeg_version()
-    print(f"[watermark_remover] ffmpeg {ffmpeg_version}, method=delogo_v5.1", flush=True)
-    print(f"[watermark_remover] filter: {vf_filter[:200]}...", flush=True)
-    print(f"[watermark_remover] regions: {pixel_regions}", flush=True)
+    logger.info(f"ffmpeg {ffmpeg_version}, method=delogo_v5.1")
+    logger.info(f"filter: {vf_filter[:200]}...")
+    logger.info(f"regions: {pixel_regions}")
 
     cmd = [
         ffmpeg_exe,
